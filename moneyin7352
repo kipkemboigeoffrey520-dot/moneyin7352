@@ -1,0 +1,292 @@
+frontend/
+ ┣ src/
+ ┃ ┣ components/
+ ┃ ┃ ┗ Navbar.js
+ ┃ ┣ pages/
+ ┃ ┃ ┣ Home.js
+ ┃ ┃ ┣ Login.js
+ ┃ ┃ ┗ Wallet.js
+ ┃ ┣ App.js
+ ┃ ┗ index.js
+ ┣ package.json
+ ┣ .env.example
+ ┗ public/
+    ┗ index.html
+{
+  "name": "money-in-735-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "axios": "^1.6.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-router-dom": "^6.20.0"
+  },
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "test": "react-scripts test",
+    "eject": "react-scripts eject"
+  }
+}
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { BrowserRouter } from "react-router-dom";
+import App from "./App";
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(
+  <BrowserRouter>
+    <App />
+  </BrowserRouter>
+);
+import React from "react";
+import { Routes, Route } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Home from "./pages/Home";
+import Login from "./pages/Login";
+import Wallet from "./pages/Wallet";
+
+function App() {
+  return (
+    <div>
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/wallet" element={<Wallet />} />
+      </Routes>
+    </div>
+  );
+}
+
+export default App;
+import React from "react";
+import { Link } from "react-router-dom";
+
+function Navbar() {
+  return (
+    <nav style={{ padding: "10px", background: "#333", color: "#fff" }}>
+      <Link to="/" style={{ margin: "0 10px", color: "#fff" }}>Home</Link>
+      <Link to="/login" style={{ margin: "0 10px", color: "#fff" }}>Login</Link>
+      <Link to="/wallet" style={{ margin: "0 10px", color: "#fff" }}>Wallet</Link>
+    </nav>
+  );
+}
+
+export default Navbar;
+import React from "react";
+
+function Home() {
+  return (
+    <div style={{ padding: "20px" }}>
+      <h1>💰 Money In 735</h1>
+      <p>Welcome to your financial dashboard.</p>
+    </div>
+  );
+}
+
+export default Home;
+import React, { useState } from "react";
+import axios from "axios";
+
+function Login() {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await axios.post(
+        `${process.env.REACT_APP_API_URL}/auth/login`,
+        { email, password }
+      );
+      alert("✅ Login success: " + res.data.email);
+      localStorage.setItem("token", res.data.token);
+    } catch (err) {
+      alert("❌ Login failed: " + err.response?.data?.msg || err.message);
+    }
+  };
+
+  return (
+    <div style={{ padding: "20px" }}>
+      <h2>Login</h2>
+      <form onSubmit={handleSubmit}>
+        <input 
+          type="email" 
+          placeholder="Email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        /><br /><br />
+        <input 
+          type="password" 
+          placeholder="Password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        /><br /><br />
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  );
+}
+
+export default Login;
+import React, { useEffect, useState } from "react";
+import axios from "axios";
+
+function Wallet() {
+  const [balance, setBalance] = useState(0);
+  const [amount, setAmount] = useState("");
+
+  const fetchBalance = () => {
+    axios.get(`${process.env.REACT_APP_API_URL}/wallet/balance`)
+      .then(res => setBalance(res.data.balance))
+      .catch(err => console.error(err));
+  };
+
+  useEffect(() => {
+    fetchBalance();
+  }, []);
+
+  const addMoney = async () => {
+    try {
+      const res = await axios.post(`${process.env.REACT_APP_API_URL}/wallet/add`, { amount: Number(amount) });
+      setBalance(res.data.balance);
+      setAmount("");
+    } catch (err) {
+      alert("Error adding money: " + err.message);
+    }
+  };
+
+  return (
+    <div style={{ padding: "20px" }}>
+      <h2>Wallet Balance</h2>
+      <p>💵 Current balance: <strong>{balance}</strong></p>
+
+      <input 
+        type="number"
+        placeholder="Enter amount"
+        value={amount}
+        onChange={(e) => setAmount(e.target.value)}
+      />
+      <button onClick={addMoney}>Add Money</button>
+    </div>
+  );
+}
+
+export default Wallet;
+# Build stage
+FROM node:18 AS build
+WORKDIR /app
+COPY package*.json ./
+RUN npm install
+COPY . .
+RUN npm run build
+
+# Production stage
+FROM node:18
+WORKDIR /app
+RUN npm install -g serve
+COPY --from=build /app/build ./build
+
+EXPOSE 3000
+CMD ["serve", "-s", "build", "-l", "3000"]
+services:
+  - type: web
+    name: money-in-735-frontend
+    env: docker
+    plan: free
+    dockerfilePath: ./frontend/Dockerfile
+    envVars:
+      - key: REACT_APP_API_URL
+        value: https://money-in-735-backend.onrender.com/api
+{
+  "name": "money-in-735-backend",
+  "version": "1.0.0",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.5",
+    "express": "^4.18.2",
+    "mongoose": "^7.0.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.1.0"
+  }
+}
+import express from "express";
+import mongoose from "mongoose";
+import cors from "cors";
+import dotenv from "dotenv";
+
+dotenv.config();
+const app = express();
+
+// Middleware
+app.use(cors());
+app.use(express.json());
+
+// MongoDB connection
+const MONGO_URI = process.env.MONGO_URI || "mongodb://localhost:27017/moneyin735";
+mongoose.connect(MONGO_URI, { useNewUrlParser: true, useUnifiedTopology: true })
+  .then(() => console.log("✅ MongoDB connected"))
+  .catch(err => console.error("❌ MongoDB connection error:", err));
+
+// Basic route
+app.get("/", (req, res) => {
+  res.json({ message: "Money-In-735 Backend Running 🚀" });
+});
+
+// Example API route
+app.get("/api/health", (req, res) => {
+  res.json({ status: "ok", time: new Date() });
+});
+
+// Port setup (Render sets PORT automatically)
+const PORT = process.env.PORT || 5000;
+app.listen(PORT, () => {
+  console.log(`✅ Server running on port ${PORT}`);
+});
+FROM node:18
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --production
+
+COPY . .
+
+EXPOSE 5000
+
+CMD ["npm", "start"]
+services:
+  - type: web
+    name: money-in-735-backend
+    env: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PORT
+        value: 5000
+services:
+  - type: web
+    name: money-in-735-backend
+    env: docker
+    plan: free
+    dockerfilePath: ./backend/Dockerfile
+    envVars:
+      - key: MONGO_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: PORT
+        value: 5000
